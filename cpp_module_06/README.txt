@@ -20,7 +20,7 @@ Her egzersiz kendi dizininde bağımsız derlenir:
 
 Her Makefile: all, clean, fclean, re.
 Derleyici: c++; bayraklar: -Wall -Wextra -Werror -std=c++98.
-Header bağımlılıkları otomatik izlenir; değişiklik yoksa yeniden link yapılmaz.
+Header bağımlılıkları Makefile'da açıkça listelenir. Değişiklik yoksa yeniden link yapılmaz.
 
 EX00 - SCALARCONVERTER
 

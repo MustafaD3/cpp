@@ -1,30 +1,31 @@
 NAME = serializer
 CXX = c++
 CXXFLAGS = -Wall -Wextra -Werror -std=c++98
-CPPFLAGS = -MMD -MP
 RM = rm -f
 
-SRCS = main.cpp Serializer.cpp Data.cpp
-OBJS = $(SRCS:.cpp=.o)
-DEPS = $(OBJS:.o=.d)
+OBJS = main.o Serializer.o Data.o
 
 all: $(NAME)
 
 $(NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME)
 
-%.o: %.cpp
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+main.o: main.cpp Serializer.hpp Data.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+Serializer.o: Serializer.cpp Serializer.hpp Data.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+Data.o: Data.cpp Data.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
-	$(RM) $(OBJS) $(DEPS)
+	$(RM) $(OBJS)
 
 fclean: clean
 	$(RM) $(NAME)
 
 re: fclean
 	$(MAKE) all
-
--include $(DEPS)
 
 .PHONY: all clean fclean re

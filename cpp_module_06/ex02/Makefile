@@ -1,30 +1,31 @@
 NAME = identify
 CXX = c++
 CXXFLAGS = -Wall -Wextra -Werror -std=c++98
-CPPFLAGS = -MMD -MP
 RM = rm -f
 
-SRCS = main.cpp Base.cpp Identify.cpp
-OBJS = $(SRCS:.cpp=.o)
-DEPS = $(OBJS:.o=.d)
+OBJS = main.o Base.o Identify.o
 
 all: $(NAME)
 
 $(NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME)
 
-%.o: %.cpp
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+main.o: main.cpp Identify.hpp Base.hpp A.hpp B.hpp C.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+Base.o: Base.cpp Base.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+Identify.o: Identify.cpp Identify.hpp Base.hpp A.hpp B.hpp C.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
-	$(RM) $(OBJS) $(DEPS)
+	$(RM) $(OBJS)
 
 fclean: clean
 	$(RM) $(NAME)
 
 re: fclean
 	$(MAKE) all
-
--include $(DEPS)
 
 .PHONY: all clean fclean re
