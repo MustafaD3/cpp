@@ -1,214 +1,106 @@
 #include "ScalarConverter.hpp"
 #include <cctype>
-#include <cmath>
+#include <cfloat>
+#include <climits>
 #include <iomanip>
 #include <iostream>
-#include <limits>
-#include <locale>
 #include <sstream>
 
 ScalarConverter::ScalarConverter() {}
-ScalarConverter::ScalarConverter(const ScalarConverter &other) { (void)other; }
-ScalarConverter &ScalarConverter::operator=(const ScalarConverter &other)
+ScalarConverter::ScalarConverter(const ScalarConverter &) {}
+ScalarConverter &ScalarConverter::operator=(const ScalarConverter &)
 {
-    (void)other;
     return *this;
 }
 ScalarConverter::~ScalarConverter() {}
 
-namespace
+static void printSpecial(const std::string &value)
 {
-    enum LiteralType { INVALID, CHARACTER, INTEGER, FLOAT, DOUBLE };
+    std::cout << "char: impossible\nint: impossible\n"
+              << "float: " << value << "f\ndouble: " << value << '\n';
+}
 
-    bool isDigit(char c)
+static bool readValue(const std::string &s, double &value)
+{
+    if (s.empty())
+        return false;
+    if (s.size() == 1 && std::isprint(static_cast<unsigned char>(s[0]))
+        && !std::isdigit(static_cast<unsigned char>(s[0])))
     {
-        return c >= '0' && c <= '9';
+        value = static_cast<double>(s[0]);
+        return true;
     }
 
-    bool isPrintable(char c)
+    if (s.find_first_not_of("0123456789+-.eEfF") != std::string::npos)
+        return false;
+    const char last = s[s.size() - 1];
+    if (last == 'f' || last == 'F')
     {
-        return std::isprint(static_cast<unsigned char>(c)) != 0;
+        std::istringstream input(s.substr(0, s.size() - 1));
+        float f;
+        if (!(input >> f) || !input.eof())
+            return false;
+        value = static_cast<double>(f);
+        return true;
     }
-
-    LiteralType detectType(const std::string &s)
-    {
-        if (s.empty())
-            return INVALID;
-        if (s.size() == 1 && !isDigit(s[0]) && isPrintable(s[0]))
-            return CHARACTER;
-        if (s.size() == 3 && s[0] == '\'' && s[2] == '\''
-            && isPrintable(s[1]) && s[1] != '\'' && s[1] != '\\')
-            return CHARACTER;
-        if (s == "nanf" || s == "+inff" || s == "-inff")
-            return FLOAT;
-        if (s == "nan" || s == "+inf" || s == "-inf")
-            return DOUBLE;
-
-        std::string::size_type i = 0;
-        if (s[i] == '+' || s[i] == '-')
-            ++i;
-        bool digits = false;
-        while (i < s.size() && isDigit(s[i]))
-        {
-            digits = true;
-            ++i;
-        }
-        bool floating = false;
-        if (i < s.size() && s[i] == '.')
-        {
-            floating = true;
-            ++i;
-            while (i < s.size() && isDigit(s[i]))
-            {
-                digits = true;
-                ++i;
-            }
-        }
-        if (!digits)
-            return INVALID;
-        if (i < s.size() && (s[i] == 'e' || s[i] == 'E'))
-        {
-            floating = true;
-            ++i;
-            if (i < s.size() && (s[i] == '+' || s[i] == '-'))
-                ++i;
-            const std::string::size_type start = i;
-            while (i < s.size() && isDigit(s[i]))
-                ++i;
-            if (start == i)
-                return INVALID;
-        }
-        if (i == s.size())
-            return floating ? DOUBLE : INTEGER;
-        if (floating && i + 1 == s.size() && s[i] == 'f')
-            return FLOAT;
-        return INVALID;
-    }
-
-    template <typename T>
-    bool parseNumber(const std::string &s, T &value)
+    if (s.find_first_of(".eE") == std::string::npos)
     {
         std::istringstream input(s);
-        input.imbue(std::locale::classic());
-        input >> std::noskipws >> value;
-        return !input.fail() && input.eof();
-    }
-
-    void printImpossible()
-    {
-        std::cout << "char: impossible\nint: impossible\n"
-                  << "float: impossible\ndouble: impossible\n";
-    }
-
-    template <typename T>
-    std::string formatFloating(T value)
-    {
-        if (value != value)
-            return "nan";
-        if (value == std::numeric_limits<T>::infinity())
-            return "+inf";
-        if (value == -std::numeric_limits<T>::infinity())
-            return "-inf";
-        std::ostringstream output;
-        output.imbue(std::locale::classic());
-        output << std::setprecision(std::numeric_limits<T>::digits10 + 2)
-               << value;
-        std::string result = output.str();
-        if (result.find('.') == std::string::npos)
+        int i;
+        if (input >> i && input.eof())
         {
-            const std::string::size_type exponent = result.find_first_of("eE");
-            if (exponent == std::string::npos)
-                result += ".0";
-            else
-                result.insert(exponent, ".0");
+            value = static_cast<double>(i);
+            return true;
         }
-        return result;
     }
-
-    template <typename T>
-    void printConversions(T value)
-    {
-        // Widen only for range checks; every result is cast from the source type.
-        const long double wide = static_cast<long double>(value);
-        const bool finite = wide == wide
-            && wide <= std::numeric_limits<long double>::max()
-            && wide >= -std::numeric_limits<long double>::max();
-        long double truncated = 0;
-        if (finite)
-            truncated = wide < 0 ? std::ceil(wide) : std::floor(wide);
-
-        std::cout << "char: ";
-        if (!finite || truncated < std::numeric_limits<char>::min()
-            || truncated > std::numeric_limits<char>::max())
-            std::cout << "impossible\n";
-        else
-        {
-            const char character = static_cast<char>(value);
-            if (isPrintable(character))
-                std::cout << '\'' << character << "'\n";
-            else
-                std::cout << "Non displayable\n";
-        }
-
-        std::cout << "int: ";
-        if (!finite || truncated < std::numeric_limits<int>::min()
-            || truncated > std::numeric_limits<int>::max())
-            std::cout << "impossible\n";
-        else
-            std::cout << static_cast<int>(value) << '\n';
-
-        std::cout << "float: ";
-        if (finite && (wide > std::numeric_limits<float>::max()
-            || wide < -std::numeric_limits<float>::max()))
-            std::cout << "impossible\n";
-        else
-            std::cout << formatFloating(static_cast<float>(value)) << "f\n";
-        std::cout << "double: "
-                  << formatFloating(static_cast<double>(value)) << '\n';
-    }
-
-    template <typename T>
-    void convertFloating(const std::string &s)
-    {
-        T value = 0;
-        if (s == "nan" || s == "nanf")
-            value = std::numeric_limits<T>::quiet_NaN();
-        else if (s == "+inf" || s == "+inff")
-            value = std::numeric_limits<T>::infinity();
-        else if (s == "-inf" || s == "-inff")
-            value = -std::numeric_limits<T>::infinity();
-        else
-        {
-            std::string number = s;
-            if (number[number.size() - 1] == 'f')
-                number.erase(number.size() - 1);
-            if (!parseNumber(number, value))
-            {
-                printImpossible();
-                return;
-            }
-        }
-        printConversions(value);
-    }
+    std::istringstream input(s);
+    return (input >> value) && input.eof();
 }
 
 void ScalarConverter::convert(const std::string &literal)
 {
-    const LiteralType type = detectType(literal);
-    if (type == CHARACTER)
-        printConversions(literal.size() == 1 ? literal[0] : literal[1]);
-    else if (type == INTEGER)
+    if (literal == "nan" || literal == "nanf")
+        return printSpecial("nan");
+    if (literal == "+inf" || literal == "+inff" || literal == "inf" || literal == "inff")
+        return printSpecial("+inf");
+    if (literal == "-inf" || literal == "-inff")
+        return printSpecial("-inf");
+
+    double value;
+    if (!readValue(literal, value))
     {
-        int value = 0;
-        if (parseNumber(literal, value))
-            printConversions(value);
-        else
-            printImpossible();
+        std::cout << "char: impossible\nint: impossible\n"
+                  << "float: impossible\ndouble: impossible\n";
+        return;
     }
-    else if (type == FLOAT)
-        convertFloating<float>(literal);
-    else if (type == DOUBLE)
-        convertFloating<double>(literal);
+
+    std::cout << "char: ";
+    if (value <= CHAR_MIN - 1.0 || value >= CHAR_MAX + 1.0)
+        std::cout << "impossible\n";
     else
-        printImpossible();
+    {
+        const char c = static_cast<char>(value);
+        if (std::isprint(static_cast<unsigned char>(c)))
+            std::cout << '\'' << c << "'\n";
+        else
+            std::cout << "Non displayable\n";
+    }
+
+    const bool fitsInt = value > INT_MIN - 1.0 && value < INT_MAX + 1.0;
+    if (fitsInt)
+        std::cout << "int: " << static_cast<int>(value) << '\n';
+    else
+        std::cout << "int: impossible\n";
+
+    std::ostringstream out;
+    if (fitsInt && value == static_cast<int>(value))
+        out << std::fixed << std::setprecision(1);
+
+    if (value < -FLT_MAX || value > FLT_MAX)
+        out << "float: impossible\n";
+    else
+        out << "float: " << static_cast<float>(value) << "f\n";
+
+    out << "double: " << value << '\n';
+    std::cout << out.str();
 }

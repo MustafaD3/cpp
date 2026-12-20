@@ -3,18 +3,13 @@
 #include "B.hpp"
 #include "C.hpp"
 #include <cstdlib>
-#include <ctime>
+#include <exception>
 #include <iostream>
 
 Base *generate(void)
 {
-    static bool seeded = false;
-    if (!seeded)
-    {
-        std::srand(static_cast<unsigned int>(std::time(NULL)));
-        seeded = true;
-    }
     const int choice = std::rand() % 3;
+    std::cout << "Class " << "ABC"[choice] << " is generated\n";
     if (choice == 0)
         return new A;
     if (choice == 1)
@@ -25,11 +20,11 @@ Base *generate(void)
 void identify(Base *p)
 {
     if (dynamic_cast<A *>(p) != NULL)
-        std::cout << "A\n";
+        std::cout << "Class A is identified\n";
     else if (dynamic_cast<B *>(p) != NULL)
-        std::cout << "B\n";
+        std::cout << "Class B is identified\n";
     else if (dynamic_cast<C *>(p) != NULL)
-        std::cout << "C\n";
+        std::cout << "Class C is identified\n";
     else
         std::cout << "Unknown type\n";
 }
@@ -39,23 +34,23 @@ void identify(Base &p)
     try
     {
         (void)dynamic_cast<A &>(p);
-        std::cout << "A\n";
+        std::cout << "Class A is identified\n";
         return;
     }
-    catch (...) {}
+    catch (const std::exception &) {}
     try
     {
         (void)dynamic_cast<B &>(p);
-        std::cout << "B\n";
+        std::cout << "Class B is identified\n";
         return;
     }
-    catch (...) {}
+    catch (const std::exception &) {}
     try
     {
         (void)dynamic_cast<C &>(p);
-        std::cout << "C\n";
+        std::cout << "Class C is identified\n";
         return;
     }
-    catch (...) {}
+    catch (const std::exception &) {}
     std::cout << "Unknown type\n";
 }
